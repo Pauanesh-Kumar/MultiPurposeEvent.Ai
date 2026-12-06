@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MultiPurposeEvent.Domain/MultiPurposeEvent.Domain.csproj" />
+    <Project Path="src/MultiPurposeEvent.Application/MultiPurposeEvent.Application.csproj" />
+    <Project Path="src/MultiPurposeEvent.Infrastructure/MultiPurposeEvent.Infrastructure.csproj" />
+    <Project Path="src/MultiPurposeEvent.Api/MultiPurposeEvent.Api.csproj" />
+    <Project Path="src/MultiPurposeEvent.Mcp/MultiPurposeEvent.Mcp.csproj" />
+    <Project Path="src/MultiPurposeEvent.Ai.Client/MultiPurposeEvent.Ai.Client.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MultiPurposeEvent.Tests/MultiPurposeEvent.Tests.csproj" />
+  </Folder>
+</Solution>

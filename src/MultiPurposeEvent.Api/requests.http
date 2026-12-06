@@ -1,0 +1,76 @@
+@host = http://localhost:5000
+@apiKey = change-me-service-key
+@adminKey = change-me-admin-key
+@eventId = 00000000-0000-0000-0000-000000000001
+@userId  = 00000000-0000-0000-0000-0000000000aa
+
+# In Development with no Auth:ApiKeys configured the X-Api-Key header is not required.
+
+### 1. Admin: put the event into the vector store (needed for RAG)
+POST {{host}}/api/admin/knowledge/{{eventId}}/ingest
+X-Api-Key: {{apiKey}}
+X-Admin-Key: {{adminKey}}
+
+### 2. Submit feedback (LLM sentiment + summary)
+POST {{host}}/api/feedback
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "eventId": "{{eventId}}", "text": "Great speakers, but parking was a nightmare and the queue was long." }
+
+### 3. Statistics (no LLM)
+GET {{host}}/api/events/{{eventId}}/feedback/summary
+X-Api-Key: {{apiKey}}
+
+### 4. AI report for the organiser
+POST {{host}}/api/events/{{eventId}}/report
+X-Api-Key: {{apiKey}}
+
+### 5. RAG question and answer
+POST {{host}}/api/ask
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "question": "Where is parking and what does it cost?", "eventId": "{{eventId}}" }
+
+### 6. Agent (Microsoft.Extensions.AI engine)
+POST {{host}}/api/agent/chat
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "message": "Find me a tech event and tell me how attendees felt about it." }
+
+### 7. Agent (Semantic Kernel engine): same question, compare the answers
+POST {{host}}/api/agent/sk-chat
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "message": "Find me a tech event and tell me how attendees felt about it." }
+
+### 8. Admin: train the local ML.NET sentiment model (needs 30+ analysed feedback rows)
+POST {{host}}/api/admin/ml/sentiment/train
+X-Api-Key: {{apiKey}}
+X-Admin-Key: {{adminKey}}
+
+### 9. Free local sentiment (ML.NET, no LLM call)
+POST {{host}}/api/ml/sentiment
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "text": "The queue was very long and nobody helped us." }
+
+### 10. Record a booking, then train and ask for recommendations
+POST {{host}}/api/interactions
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "userId": "{{userId}}", "eventId": "{{eventId}}", "score": 1 }
+
+###
+POST {{host}}/api/admin/recommender/train
+X-Api-Key: {{apiKey}}
+X-Admin-Key: {{adminKey}}
+
+###
+GET {{host}}/api/users/{{userId}}/recommendations?count=5
+X-Api-Key: {{apiKey}}

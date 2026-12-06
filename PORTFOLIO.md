@@ -1,0 +1,103 @@
+# MultiPurposeEvent.Ai: Portfolio Guide
+
+## 1. Definition
+MultiPurposeEvent.Ai is one consolidated solution: an AI (Artificial Intelligence) microservice for an events platform.
+It combines a chat bot, an analysis app, AI agents, ML.NET (Machine Learning .NET), Semantic Kernel and MCP (Model Context Protocol),
+and it can be reused by any other project as a REST (Representational State Transfer) API, a NuGet client library, or an MCP server.
+
+## 2. Problem
+- Organisers cannot read hundreds of feedback messages; attendees cannot find event facts quickly.
+- A plain LLM (Large Language Model) does not know your data and can invent answers.
+- AI demos are often one-off scripts: not secure, not tested, not reusable by other projects.
+- A portfolio must prove skills: AI logic, architecture, security, testing and delivery, not only "it calls an API".
+
+## 3. Task (requested skills and where each one is proven)
+
+| Requested skill | Status | Where |
+|---|---|---|
+| Chat bot | Done | `POST /api/ask`, `/api/agent/chat`, `client/FeedbackChat.tsx` |
+| Analysis app | Done | sentiment, `FeedbackAnalytics`, `/report`, `client/AnalysisPanel.tsx` |
+| RAG (Retrieval-Augmented Generation) | Done | `RagService`, pgvector store, ingestion |
+| AI agent with tools | Done | `AgentChatHandler`, `EventAgentTools` |
+| Agentic AI (multi-step, tool loop, memory) | Prototype | Microsoft.Extensions.AI tool loop capped at 6; PostgreSQL `IConversationStore` |
+| ML.NET | Done (2 models) | recommender (matrix factorization) and local sentiment classifier |
+| Semantic Kernel | Added | `SemanticKernelAssistant`, `SkEventPlugin`, `POST /api/agent/sk-chat` |
+| MCP server | Added | `MultiPurposeEvent.Mcp` (5 read-only tools, stdio and HTTP) |
+| MCP client (use other servers wisely) | Added | `McpToolProvider` with allowlist |
+| Reusable as API or microservice | Added | API key auth, health checks, Docker, compose, typed client, CI |
+| Tests | Added | `tests/MultiPurposeEvent.Tests` (fake `IChatClient`) |
+
+## 4. Explanation (how the pieces fit, and why)
+
+| Piece | Why it exists |
+|---|---|
+| Clean Architecture | Business logic does not depend on any AI vendor, so models can be swapped |
+| Mediator (MediatR) | One feature = one request + one handler; REST, MCP and agents all reuse the same handlers (DRY) |
+| Microsoft.Extensions.AI **and** Semantic Kernel | Two engines behind one task so you can compare them and explain the trade-offs |
+| ML.NET beside the LLM | Numbers and cheap classification belong to classic ML; the LLM writes language |
+| "LLM labels, ML.NET learns" | Feedback analysed by the LLM becomes training data for a free local model |
+| MCP server | Any MCP-aware client (Claude, VS Code) can use the service without custom code |
+| MCP allowlist and read-only tools | External tools and descriptions are untrusted; deny by default |
+| Typed client + Docker + CI | Other projects consume it as a normal dependency or container |
+
+## 5. Solution (consolidated architecture)
+
+```
+React (chat, analysis)   Other .NET apps (NuGet client)   Claude / VS Code (MCP client)
+        |                          |                               |
+        +----------- REST API (X-Api-Key) ----------+      MCP server (/mcp or stdio)
+                              |                                    |
+                       Application layer (Mediator handlers, ports, prompts) <----+
+                              |
+   Infrastructure: Azure OpenAI | Semantic Kernel | PostgreSQL + pgvector | ML.NET models | MCP client (allowlist)
+```
+
+## 6. Use case (demo script, 5 minutes)
+1. `docker compose up -d`, then ingest the sample event (admin endpoint).
+2. Submit three feedback messages; show sentiment, topics, summary.
+3. Open the analysis panel: statistics, then "Generate AI report".
+4. Ask "Where is parking?": show the cited RAG answer; ask something unknown: it says "I do not know".
+5. Ask the agent a two-step question; show `toolsUsed`; repeat on `/sk-chat` and compare.
+6. Train the local sentiment model; show accuracy against the baseline; call `/api/ml/sentiment` (free).
+7. In VS Code, add `.vscode/mcp.json` and ask Copilot or Claude to "search events" through MCP.
+
+## 7. Code example (a consuming project)
+
+```csharp
+// Program.cs of ANY other .NET project
+builder.Services.AddMpeAiClient(o =>
+{
+    o.BaseAddress = new Uri("https://ai.example.com");
+    o.ApiKey = builder.Configuration["MpeAi:ApiKey"];
+});
+
+// anywhere
+var result = await ai.SubmitFeedbackAsync(eventId, "Great speakers, parking was hard.");
+Console.WriteLine($"{result.Sentiment}: {result.Summary}");
+```
+
+## 8. Interview questions (STAR method: Situation, Task, Action, Result)
+
+**Q1. Tell me about a time you made an AI feature reliable.**
+- **Situation:** Feedback analysis returned free text, so parsing failed randomly.
+- **Task:** Make the result predictable and safe to store.
+- **Action:** Used structured output into a typed record, rejected malformed analyses, wrapped input in tags, and added handler tests with a fake `IChatClient`.
+- **Result:** Invalid analyses are not stored as training labels; unit tests exercise the handler without network calls. Tags alone do not prevent prompt injection.
+
+**Q2. How did you control AI cost?**
+- **Situation:** Every sentiment check and every report called the LLM.
+- **Task:** Cut cost without losing quality.
+- **Action:** Code computes counts and averages; the LLM only writes the narrative from 40 short summaries; a local ML.NET model classifies sentiment for free; rate limits and a capped tool loop.
+- **Result:** Counts are computed without an LLM. The sentiment trainer reports accuracy against a majority-class baseline; real-world accuracy and costs still need evaluation.
+
+**Q3. How did you use MCP safely?**
+- **Situation:** The agent could gain tools from outside servers, and a tool description can carry a prompt injection.
+- **Task:** Use MCP without handing control to unknown servers.
+- **Action:** Server side: 5 read-only tools, no admin or write tools, API key, input limits. Client side: deny by default, per-server allowlist of tool names, timeouts, only trusted servers.
+- **Result:** The exposed MCP tools are read-only, but deployment still requires gateway rate limits, authorization and security testing.
+
+**Q4. Why two agent engines?**
+- **Situation:** Teams ask whether to choose Semantic Kernel or Microsoft.Extensions.AI.
+- **Task:** Give evidence, not opinion.
+- **Action:** Implemented the same tools once (`EventAgentTools`) and plugged both engines in behind one task.
+- **Result:** Both engines reuse local tools through adapters. They are not equivalent: only the Microsoft.Extensions.AI path adds configured external MCP tools and applies the six-iteration cap.

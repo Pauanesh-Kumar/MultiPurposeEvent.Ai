@@ -1,0 +1,44 @@
+x-app-env: &app-env
+  ConnectionStrings__Default: Host=db;Port=5432;Database=mpe_ai;Username=mpe;Password=mpe_dev_password
+  Ai__Endpoint: ${AI_ENDPOINT}
+  Ai__ChatDeployment: ${AI_CHAT_DEPLOYMENT}
+  Ai__EmbeddingDeployment: ${AI_EMBEDDING_DEPLOYMENT}
+  Ai__ApiKey: ${AI_API_KEY}
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: mpe
+      POSTGRES_PASSWORD: mpe_dev_password
+      POSTGRES_DB: mpe_ai
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mpe -d mpe_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:                      # REST API: http://localhost:5000
+    build: { context: ., args: { PROJECT: MultiPurposeEvent.Api } }
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *app-env
+      Auth__ApiKeys__0: ${API_KEY}
+      Admin__ApiKey: ${ADMIN_KEY}
+      Database__AutoMigrate: "true"      # demo only; apply reviewed migrations separately in production
+    ports: ["5000:8080"]
+
+  mcp:                      # MCP server: http://localhost:5100/mcp
+    build: { context: ., args: { PROJECT: MultiPurposeEvent.Mcp } }
+    depends_on: [db, api]
+    environment:
+      <<: *app-env
+      Mcp__ApiKeys__0: ${MCP_KEY}
+    ports: ["5100:8080"]
+
+volumes:
+  pgdata:

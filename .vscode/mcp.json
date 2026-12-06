@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "multipurpose-event": {
+      "type": "http",
+      "url": "http://localhost:5100/mcp",
+      "headers": { "X-Api-Key": "${input:mpe-mcp-key}" }
+    }
+  },
+  "inputs": [
+    { "type": "promptString", "id": "mpe-mcp-key", "description": "MultiPurposeEvent MCP API key", "password": true }
+  ]
+}

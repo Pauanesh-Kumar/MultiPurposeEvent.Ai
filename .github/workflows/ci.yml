@@ -1,0 +1,36 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: mpe
+          POSTGRES_PASSWORD: integration-test-only
+          POSTGRES_DB: mpe_ai_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mpe -d mpe_ai_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      MPE_TEST_POSTGRES: Host=localhost;Port=5432;Database=mpe_ai_test;Username=mpe;Password=integration-test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 11.0.x }
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      - run: dotnet test --no-build -c Release
+  docker:
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg PROJECT=MultiPurposeEvent.Api -t mpe-ai-api .
+      - run: docker build --build-arg PROJECT=MultiPurposeEvent.Mcp -t mpe-ai-mcp .

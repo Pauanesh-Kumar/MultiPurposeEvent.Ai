@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+.vs/
+.git/
+**/TestResults/
+.env
+.env.*
+!/.env.example
+**/appsettings.Development.json
+**/*.user
+**/recommender.zip
+**/sentiment.zip

@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+TestResults/
+*.user
+recommender.zip
+sentiment.zip
+appsettings.Development.json
+.env
+.env.*
+!.env.example

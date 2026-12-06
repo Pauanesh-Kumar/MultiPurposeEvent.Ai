@@ -79,7 +79,34 @@ To run PostgreSQL integration tests, set `MPE_TEST_POSTGRES` to a **dedicated di
 | MCP | See `docs/MCP-GUIDE.md` (`.vscode/mcp.json` included) |
 | Container | `docker build --build-arg PROJECT=MultiPurposeEvent.Api .` (or `MultiPurposeEvent.Mcp`) |
 
-API keys are for service-to-service calls. A browser app should call your own backend (or use JWT), not hold the key.
+API keys are for service-to-service calls. A browser app should call your own backend, not hold the key.
+
+### Use the main application's JWT
+
+The AI API supports the `MultiPurposeEventSolution` issuer's HS256 access tokens in opt-in JWT mode. First deploy the issuer's registration fix, audit existing administrator assignments, and rotate the previously published signing secret everywhere; changing the checked-in files does not revoke tokens or rotate deployed keys. Use the same newly generated, strong secret (at least 32 UTF-8 bytes), issuer and audience in both services, supplied through protected configuration. The issuer's development and production audience settings may differ; match the active environment exactly. Never paste secrets or tokens into Git or support messages.
+
+For local development, after `dotnet user-secrets init` for both projects, set `Jwt:Secret`, `Jwt:Issuer` and `Jwt:Audience` on both projects using the same values. Then set `Auth:Mode` to `Jwt` on `src/MultiPurposeEvent.Api`; restart both services. In hosted environments use a secret manager and environment-specific configuration. HS256 shares signing authority with every service holding the key; asymmetric signing with a public verification key is preferable for production.
+
+Example from this repository's root (replace the issuer project path and placeholders locally; do not share the secret):
+
+```powershell
+$issuer = "C:\path\to\MultiPurposeEventSolution\App.API\App.API.csproj"
+$ai = "src\MultiPurposeEvent.Api\MultiPurposeEvent.Api.csproj"
+dotnet user-secrets init --project $issuer
+dotnet user-secrets init --project $ai
+# Set Jwt:Secret to the same new random secret in each project using user-secrets.
+dotnet user-secrets set "Jwt:Issuer" "AppAPI" --project $issuer
+dotnet user-secrets set "Jwt:Issuer" "AppAPI" --project $ai
+dotnet user-secrets set "Jwt:Audience" "AppAPI" --project $issuer
+dotnet user-secrets set "Jwt:Audience" "AppAPI" --project $ai
+dotnet user-secrets set "Auth:Mode" "Jwt" --project $ai
+```
+
+`AppAPI` is the example development audience; do not override a deployed issuer's values without coordinating the change. The secret must be set separately on both projects.
+
+Sign in through the main application's `POST /api/Token/generate-token`, then send its **access token** as `Authorization: Bearer <access-token>` to the AI API over HTTPS. JWT mode validates HS256, issuer, audience, signature and expiry, requires the issuer's positive integer `UserId`, and requires `IsAdmin=True` for admin endpoints. API-key mode remains the default and does not provide user isolation. In JWT mode, call `GET /api/me` to obtain the deterministic AI GUID corresponding to the integer user ID; use that GUID for interaction and recommendation requests. Feedback is attributed to the token user. GUIDs from the prototype are not automatically migrated or associated with issuer users.
+
+Conversation history is stored in PostgreSQL and scoped to the JWT user. Apply the `AddConversations` migration before using either agent. Each conversation retains the last 20 messages, with a maximum of 8,000 characters per message, and expires seven days after its last successful update. An hourly job deletes up to 5,000 expired conversations per instance; monitor cleanup and database capacity. Concurrent updates return HTTP 409 instead of silently overwriting one another; retrying the request reloads the latest history and invokes the model again. Missing, expired, or other users' conversation IDs return 404. Process-local history from earlier versions is not migrated. API-key mode has no per-user isolation: callers sharing a key share the anonymous conversation namespace. The browser examples and typed .NET client do not yet manage bearer tokens or refresh; integrate them through an authenticated backend or add a token-aware client.
 
 ## Production readiness
 This is a prototype, not a production-ready service. Do not expose it to untrusted users in its current form.
@@ -88,13 +115,13 @@ Review that prerelease dependency, lock transitive dependencies, and assess pack
 
 Important work still required:
 1. Establish and test database backup and recovery. An initial migration exists and PostgreSQL rollback and concurrent ingestion are tested; plan a separate, verified baseline for any existing `EnsureCreated` database before applying it.
-2. Implement authenticated identities and authorization for each event, user, admin action and conversation. API keys currently identify services, not users; conversation IDs alone do not provide isolation. Development allows unauthenticated API access when no keys are configured.
-3. Use a bounded, shared conversation store with expiration and concurrency handling. Protect feedback and conversation data with an appropriate retention policy.
+2. Review and test JWT issuer trust, deployed key rotation and existing admin assignments; event access is currently shared by all authenticated users. API-key mode does not provide user isolation and Development allows unauthenticated API access when no keys are configured.
+3. Monitor the shared conversation store's expiry cleanup and capacity, and define access controls, backup retention and deletion policies for feedback and conversation data. Per-conversation size and expiry do not impose a global storage quota.
 4. Configure TLS, managed identity or a secret store, separate credentials and gateway rate limits for API and MCP. The bundled Compose database credentials are for local development only.
 5. Expand PostgreSQL integration coverage and add Azure OpenAI, MCP, API, client and container integration tests; load-test and profile retrieval, training and inference. Current health checks do not check dependencies.
 6. Define prompt-injection defenses, model evaluations, monitoring, token budgets and data-handling policies. LLM output is untrusted; malformed feedback analysis now fails rather than becoming training data.
-7. Fix and measure scaling limits: model files and conversation memory are local to each instance, training reads datasets into memory, summary counts are capped, and recommendations consider a bounded candidate set.
+7. Fix and measure scaling limits: model files are local to each instance, training reads datasets into memory, summary counts are capped, and recommendations consider a bounded candidate set.
 8. The React files are examples without a bundled build or authenticated backend. Browsers must not be given service API keys.
 
 ## Status
-The solution builds and the unit and PostgreSQL integration tests run locally with .NET 11. Both container images build and their health endpoints respond, but those health checks do not verify external dependencies. Azure OpenAI, MCP protocol and end-to-end integrations still require verification. A local Git repository has been initialized, but no files have been committed; review files and secrets before committing or pushing.
+The solution builds and the full test suite passed locally with .NET 11 against a fresh, dedicated PostgreSQL 17 pgvector database, including the conversation-store migration and integration tests. Both container images previously built and their health endpoints responded, but those health checks do not verify external dependencies. Azure OpenAI, MCP protocol and end-to-end integrations still require verification. A local Git repository has been initialized, but no files have been committed; review files and secrets before committing or pushing.
