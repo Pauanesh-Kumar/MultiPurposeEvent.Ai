@@ -54,9 +54,14 @@ React (chat, analysis)   Other .NET apps (NuGet client)   Claude / VS Code (MCP 
 
 ## 6. Use case (demo script)
 
-### Integrated author feedback demo
+### Integrated creativity demo
 
-The existing Angular creativity summary uses the main .NET API and SQL Server for author-owned comments and reactions, then calls this AI API's local ML.NET sentiment endpoint server-to-server. The Angular app does not directly call Azure or expose the AI service key. A trained model and consented representative feedback are required; Azure-backed feedback labelling, the SQL Server schema and the real multi-service workflow still need verification in the deployment. See `docs/MULTIPURPOSE-INTEGRATION.md` for the setup, limits and demo steps. Show the unavailable and untrained states honestly; do not imply that chat or RAG are integrated into the Angular screen.
+1. Open Angular `/questions`; ask a non-sensitive question and inspect the answer and linked public sources. The main API supplies recent public works; the AI API uses embeddings, temporary pgvector retrieval and a chat model. Answers and references still require human review.
+2. Sign in as an author and request writing review from the create or edit screen. Suggestions are not applied automatically; private draft text is sent to the configured provider.
+3. Open an owned creativity summary and inspect reactions and sentiment. ML.NET mode requires a trained model; chat mode sends comments to the provider. Show unavailable and untrained states honestly.
+4. View poetry recommendations in the public feed. This is the main API's separate content-based ML.NET model, not the AI service's event recommender.
+
+The browser calls the main API, not the AI service with its secret key. `/messages` is user-to-user messaging, not an AI chat. See [architecture and evidence](docs/ARCHITECTURE.md) and [setup](docs/MULTIPURPOSE-INTEGRATION.md). Verify the live provider and SQL Server in the target environment before presenting a live result.
 
 ### Standalone AI API demo
 1. Follow `docs/LOCAL-RUN.md` to configure the API, migrate the database and seed the sample event. Configure valid Azure OpenAI deployments before making AI calls.

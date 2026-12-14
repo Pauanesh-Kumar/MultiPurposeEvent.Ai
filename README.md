@@ -8,19 +8,20 @@ Start with `PORTFOLIO.md` (what each skill proves, demo script, interview answer
 
 ## Portfolio snapshot
 
-**Problem:** event feedback is time-consuming to review, and general-purpose AI lacks event-specific context.
+**Problem:** creative authors need useful feedback, readers need help discovering public works, and event organizers need context-aware analysis.
 
-**Approach:** a .NET AI service combines PostgreSQL/pgvector retrieval, structured LLM feedback analysis, two agent implementations and local ML.NET sentiment. A companion application uses the sentiment endpoint to enrich an author's creativity-feedback summary while keeping the service key on its backend.
+**Approach:** the Angular application calls the main .NET API, which owns users and SQL Server data. It calls this separate AI API server-to-server for author sentiment, writing review and public question answering. The AI API also provides independent event RAG, agents and recommendations. The main API has a separate local poetry recommendation model.
 
 ```text
-Angular author summary -> Main .NET API -> SQL Server (owned comments and reactions)
-                                |
-                                +-> AI API -> ML.NET sentiment model
-                                      |
-                                      +-> PostgreSQL / pgvector and Azure OpenAI for AI API features
+Angular -> Main .NET API -> SQL Server (users and creativity)
+                  |        -> local ML.NET poetry recommendations
+                  +-> AI API -> ML.NET sentiment / chat and embeddings provider
+                               -> PostgreSQL + pgvector (event data and conversations)
 ```
 
-The Angular integration currently covers **sentiment**, not the AI service's chat, RAG or recommendation features. Training requires representative labelled feedback in the AI database. This is a prototype: real Azure/SQL Server end-to-end testing, security hardening, backup/recovery and load testing remain. See [integration walkthrough](docs/MULTIPURPOSE-INTEGRATION.md), [demo and interview guide](PORTFOLIO.md), [main API repository](https://github.com/Pauanesh-Kumar/MultiPurposeEventSolution) and [Angular repository](https://github.com/Pauanesh-Kumar/Pauanesh-Kumar-MultiPurposeEvent-UI).
+[Architecture and evidence](docs/ARCHITECTURE.md) | [Local integration walkthrough](docs/MULTIPURPOSE-INTEGRATION.md) | [Demo and interview guide](PORTFOLIO.md) | [Main API](https://github.com/Pauanesh-Kumar/MultiPurposeEventSolution) | [Angular UI](https://github.com/Pauanesh-Kumar/Pauanesh-Kumar-MultiPurposeEvent-UI)
+
+This is a portfolio prototype, not a production-readiness claim. Live provider and multi-service verification, security hardening, backup/recovery and load testing remain deployment responsibilities.
 
 ## Projects
 
@@ -45,8 +46,10 @@ The Angular integration currently covers **sentiment**, not the AI service's cha
 | Q&A with citations | RAG (Retrieval-Augmented Generation) | `POST /api/ask`, `/api/ask/stream` |
 | Agent, engine 1 | Microsoft.Extensions.AI tools | `POST /api/agent/chat` |
 | Agent, engine 2 | Semantic Kernel plugins | `POST /api/agent/sk-chat` |
-| Free local sentiment | ML.NET classifier | `POST /api/ml/sentiment` |
-| Recommendations | ML.NET matrix factorization | `GET /api/users/{id}/recommendations` |
+| Local or chat sentiment | ML.NET classifier or chat model | `POST /api/ml/sentiment`, `/api/sentiment/chat` |
+| Writing review | Chat model | `POST /api/writing/review` |
+| Public creativity questions | Temporary pgvector retrieval + chat model | `POST /api/questions/answer` |
+| Event recommendations | ML.NET matrix factorization | `GET /api/users/{id}/recommendations` |
 | Admin | ingest, train (two models) | `POST /api/admin/...` |
 | MCP tools | ModelContextProtocol SDK | `/mcp` or `--stdio` |
 
@@ -88,7 +91,7 @@ Everything in containers: copy `.env.example` to `.env`, fill it, then `docker c
 
 The initial migration is for a new database. Existing databases created with `EnsureCreated` have no migration history; back up and baseline them separately before applying migrations. Do not remove an existing database or volume to work around this.
 
-To run PostgreSQL integration tests, set `MPE_TEST_POSTGRES` to a **dedicated disposable** pgvector database before running `dotnet test`. These tests apply migrations and write and delete test rows. Without the variable they are reported as skipped. CI supplies its own database.
+To run PostgreSQL integration tests, set `MPE_TEST_POSTGRES` to a **dedicated disposable** pgvector database before running `dotnet test`. These tests apply migrations and write and delete test rows. Initialize the `vector` extension in that test database before running: question-retriever tests otherwise depend on another test applying migrations first. Without the variable they are reported as skipped. CI supplies its own database. See [test evidence and commands](docs/ARCHITECTURE.md#verification).
 
 ## Use it from another project
 
@@ -124,7 +127,7 @@ dotnet user-secrets set "Auth:Mode" "Jwt" --project $ai
 
 `AppAPI` is the example development audience; do not override a deployed issuer's values without coordinating the change. The secret must be set separately on both projects.
 
-For deployments that need the main application's server-to-server sentiment, writing-review and public question clients alongside user-isolated JWT operations, `Auth:Mode` can instead be set to `Hybrid`. Configure the same JWT settings and at least one `Auth:ApiKeys` service key. In Hybrid mode a valid service key is accepted only for `POST /api/ml/sentiment`, `POST /api/writing/review` and `POST /api/questions/answer`; all other AI routes require a valid user JWT, and admin routes additionally require the admin claim. Writing review sends the submitted draft to the configured model provider; use appropriate consent and data-handling controls. The main application retrieves current public sources for questions; AI event recommendations and event-based agents remain separate features.
+For deployments that need the main application's server-to-server sentiment, writing-review and public question clients alongside user-isolated JWT operations, `Auth:Mode` can instead be set to `Hybrid`. Configure the same JWT settings and at least one `Auth:ApiKeys` service key. In Hybrid mode a valid service key is accepted only for `POST /api/ml/sentiment`, `POST /api/sentiment/chat`, `POST /api/writing/review` and `POST /api/questions/answer`; all other AI routes require a valid user JWT, and admin routes additionally require the admin claim. Writing review sends the submitted draft to the configured model provider; use appropriate consent and data-handling controls. The main application retrieves current public sources for questions; AI event recommendations and event-based agents remain separate features.
 
 Sign in through the main application's `POST /api/Token/generate-token`, then send its **access token** as `Authorization: Bearer <access-token>` to the AI API over HTTPS. JWT mode validates HS256, issuer, audience, signature and expiry, requires the issuer's positive integer `UserId`, and requires `IsAdmin=True` for admin endpoints. API-key mode remains the default and does not provide user isolation. In JWT mode, call `GET /api/me` to obtain the deterministic AI GUID corresponding to the integer user ID; use that GUID for interaction and recommendation requests. Feedback is attributed to the token user. GUIDs from the prototype are not automatically migrated or associated with issuer users.
 
@@ -146,4 +149,4 @@ Important work still required:
 8. The React files are examples without a bundled build or authenticated backend. Browsers must not be given service API keys.
 
 ## Status
-The solution builds and the full test suite passed locally with .NET 11 against a fresh, dedicated PostgreSQL 17 pgvector database, including the conversation-store migration and integration tests. A local API smoke test also verified migrations, the sample seed, an authenticated database-backed summary and a 401 without a key. It used placeholder Azure settings and did not verify real AI calls. Both container images previously built and their health endpoints responded, but those health checks do not verify external dependencies. Azure OpenAI, MCP protocol and end-to-end integrations still require verification. The configured Git remote is the project's GitHub repository; review changes and secrets before each commit or push.
+On 2026-12-14 the AI test suite passed 61 tests with a dedicated PostgreSQL 17 test database after initializing the vector extension. A first run on a completely uninitialized database failed three retrieval tests because of test-order dependence. The main API passed 89 tests; eight selected Angular tests passed, and the Angular build succeeded with budget warnings. See [verification](docs/ARCHITECTURE.md#verification) for scope and limitations. These automated results do not prove a live AI-provider call, performance or production readiness.
