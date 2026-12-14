@@ -88,7 +88,7 @@ Press Ctrl+C in the API terminal and run `docker stop mpe-ai-local-db` in anothe
 
 ## Verification and troubleshooting
 
-The API, migrations, sample seed, authenticated summary and unauthenticated 401 response were previously smoke-tested against an isolated PostgreSQL 17 pgvector database. That smoke test used placeholder Azure settings and did not verify real AI calls. For current automated test results and the fresh-database `vector` extension prerequisite, see [verification](ARCHITECTURE.md#verification).
+The API, migrations, sample seed, authenticated summary and unauthenticated 401 response were previously smoke-tested against an isolated PostgreSQL 17 pgvector database. That smoke test used placeholder Azure settings and did not verify real AI calls. For current automated test results and disposable database setup, see [verification](ARCHITECTURE.md#verification). To test while the API runs in `Debug` or `Release`, use `.\scripts\Test-Ai.ps1` from the repository root; it builds in the separate `Test` configuration.
 
 - Port already in use: choose an unused port and update both the Docker mapping and the connection string or API URL.
 - `password authentication failed` on port 5432: the API may be connecting to a different PostgreSQL instance. Start the dedicated container and configure port 15439 as described above; do not change the other server's credentials. If authentication fails on port 15439, credentials for an existing volume may differ from the example. Inspect your setup; do not delete the volume to reset it.

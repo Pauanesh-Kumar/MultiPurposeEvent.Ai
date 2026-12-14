@@ -75,18 +75,18 @@ Results from this documentation review on 2026-12-14; these are not deployment g
 
 | Check | Result | Scope and caveats |
 |---|---|---|
-| AI .NET tests | 61 passed, 0 skipped | Dedicated PostgreSQL 17 pgvector container, after `CREATE EXTENSION IF NOT EXISTS vector;`; fake providers are used by tests. A first run on an uninitialized DB failed 3 retrieval tests because they can execute before migrations install the extension. |
+| AI .NET tests | 61 passed, 0 skipped | Fresh dedicated PostgreSQL 17 pgvector database; the collection applies migrations automatically. Provider tests use fakes. A separate fresh database also passed all four question-retriever tests when run alone. |
 | Main API .NET tests | 89 passed, 0 skipped | `App.Infrastructure.Tests`; one existing CS8620 nullability warning. |
 | Angular feature tests | 8 passed | Question, poetry recommendations and author summary (6), and writing review (2); ChromeHeadless with mocks. Not the entire Angular suite. |
 | Angular production build | Succeeded | Initial bundle and public-feed style budget warnings; outdated browser-mapping warning. |
 | Local process response | Angular `/questions` and AI `/` returned HTTP 200 | Does not establish live AI inference, SQL Server connectivity, authorization or browser interaction. |
 
-Example commands from the respective repository roots (substitute your actual checkout paths). For the AI tests, provision a **dedicated disposable** PostgreSQL database with pgvector installed, create the `vector` extension in that database, then set `MPE_TEST_POSTGRES` only in the test shell. Tests modify that database; never point them at your development or production database. Remove the environment variable when finished.
+Example commands from the respective repository roots (substitute your actual checkout paths). For the AI tests, provision a **dedicated disposable** PostgreSQL database on a server with pgvector installed and set `MPE_TEST_POSTGRES` only in the test shell. The collection applies migrations before its tests, and its database user needs permission to create the vector extension. Tests modify that database; never point them at your development or production database. Remove the environment variable when finished.
 
 ```powershell
-# AI repository, after provisioning and initializing a disposable test DB
+# AI repository, after provisioning a disposable test DB
 $env:MPE_TEST_POSTGRES = '<test-only connection string>'
-dotnet test tests\MultiPurposeEvent.Tests\MultiPurposeEvent.Tests.csproj -c PortfolioVerification
+.\scripts\Test-Ai.ps1
 Remove-Item Env:MPE_TEST_POSTGRES
 
 # Main repository
@@ -97,7 +97,7 @@ npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/Public/Qu
 npm run build
 ```
 
-A separate build configuration avoids replacing assemblies locked by a running Visual Studio API. Test results are subject to environment and code changes. Run live, consented end-to-end checks for the selected provider and databases independently; no real inference request or performance measurement was performed in this review.
+The test script uses the separate `Test` build configuration to avoid replacing assemblies used by an API running in `Debug` or `Release`; it was verified while the existing API process remained running. Use a different configuration if the API is itself running in `Test`. Without `MPE_TEST_POSTGRES`, database-dependent tests are skipped. Test results are subject to environment and code changes. Run live, consented end-to-end checks for the selected provider and databases independently; no real inference request or performance measurement was performed in this review.
 
 ## Screenshots and demonstration evidence
 

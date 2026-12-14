@@ -73,8 +73,7 @@ dotnet user-secrets set "Ai:ApiKey" "YOUR-KEY" --project $p          # local onl
 dotnet user-secrets set "Auth:ApiKeys:0" "choose-a-long-random-service-key" --project $p
 dotnet user-secrets set "Admin:ApiKey" "choose-a-different-long-random-value" --project $p
 
-dotnet build
-dotnet test
+.\scripts\Test-Ai.ps1
 $env:ConnectionStrings__Default = "Host=localhost;Port=5432;Database=mpe_ai;Username=mpe;Password=mpe_dev_password"
 dotnet ef database update --project src\MultiPurposeEvent.Infrastructure --startup-project src\MultiPurposeEvent.Infrastructure
 $env:ASPNETCORE_ENVIRONMENT = "Development"
@@ -91,7 +90,9 @@ Everything in containers: copy `.env.example` to `.env`, fill it, then `docker c
 
 The initial migration is for a new database. Existing databases created with `EnsureCreated` have no migration history; back up and baseline them separately before applying migrations. Do not remove an existing database or volume to work around this.
 
-To run PostgreSQL integration tests, set `MPE_TEST_POSTGRES` to a **dedicated disposable** pgvector database before running `dotnet test`. These tests apply migrations and write and delete test rows. Initialize the `vector` extension in that test database before running: question-retriever tests otherwise depend on another test applying migrations first. Without the variable they are reported as skipped. CI supplies its own database. See [test evidence and commands](docs/ARCHITECTURE.md#verification).
+For PostgreSQL integration tests, set `MPE_TEST_POSTGRES` to a **dedicated disposable** database on a pgvector-enabled PostgreSQL server. The test collection applies migrations, including the vector extension, before its tests; the test database user must have permission to create the extension. Tests write and delete rows. Without the variable, PostgreSQL-dependent tests are skipped. CI supplies its own database. See [test evidence and commands](docs/ARCHITECTURE.md#verification).
+
+On Windows, `.\scripts\Test-Ai.ps1` builds and tests in the separate `Test` configuration so it does not overwrite the usual running `Debug` or `Release` API assemblies. Extra `dotnet test` options can be passed to the script, such as `--filter 'FullyQualifiedName~QuestionSourceRetrieverTests'`. If the API itself uses the `Test` configuration, stop it or use another configuration instead. Running processes must be restarted to load newly built application code.
 
 ## Use it from another project
 
@@ -149,4 +150,4 @@ Important work still required:
 8. The React files are examples without a bundled build or authenticated backend. Browsers must not be given service API keys.
 
 ## Status
-On 2026-12-14 the AI test suite passed 61 tests with a dedicated PostgreSQL 17 test database after initializing the vector extension. A first run on a completely uninitialized database failed three retrieval tests because of test-order dependence. The main API passed 89 tests; eight selected Angular tests passed, and the Angular build succeeded with budget warnings. See [verification](docs/ARCHITECTURE.md#verification) for scope and limitations. These automated results do not prove a live AI-provider call, performance or production readiness.
+On 2026-12-14 the AI test suite passed 61 tests against a fresh dedicated PostgreSQL 17 test database, with migrations applied automatically. The main API passed 89 tests; eight selected Angular tests passed, and the Angular build succeeded with budget warnings. See [verification](docs/ARCHITECTURE.md#verification) for scope and limitations. These automated results do not prove a live AI-provider call, performance or production readiness.
