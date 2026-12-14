@@ -6,6 +6,22 @@ It can run as a REST (Representational State Transfer) API, as an MCP server, or
 
 Start with `PORTFOLIO.md` (what each skill proves, demo script, interview answers) and `docs/MCP-GUIDE.md`.
 
+## Portfolio snapshot
+
+**Problem:** event feedback is time-consuming to review, and general-purpose AI lacks event-specific context.
+
+**Approach:** a .NET AI service combines PostgreSQL/pgvector retrieval, structured LLM feedback analysis, two agent implementations and local ML.NET sentiment. A companion application uses the sentiment endpoint to enrich an author's creativity-feedback summary while keeping the service key on its backend.
+
+```text
+Angular author summary -> Main .NET API -> SQL Server (owned comments and reactions)
+                                |
+                                +-> AI API -> ML.NET sentiment model
+                                      |
+                                      +-> PostgreSQL / pgvector and Azure OpenAI for AI API features
+```
+
+The Angular integration currently covers **sentiment**, not the AI service's chat, RAG or recommendation features. Training requires representative labelled feedback in the AI database. This is a prototype: real Azure/SQL Server end-to-end testing, security hardening, backup/recovery and load testing remain. See [integration walkthrough](docs/MULTIPURPOSE-INTEGRATION.md), [demo and interview guide](PORTFOLIO.md), [main API repository](https://github.com/Pauanesh-Kumar/MultiPurposeEventSolution) and [Angular repository](https://github.com/Pauanesh-Kumar/Pauanesh-Kumar-MultiPurposeEvent-UI).
+
 ## Projects
 
 | Project | Role |
@@ -36,7 +52,11 @@ Start with `PORTFOLIO.md` (what each skill proves, demo script, interview answer
 
 ## Run it (PowerShell)
 
-Prerequisites: .NET 11 SDK, Docker Desktop, an Azure OpenAI resource (one chat and one embedding deployment, 1536 dimensions).
+For the tested Windows walkthrough, including database setup on port 15439, sample requests, troubleshooting and shutdown, see [docs/LOCAL-RUN.md](docs/LOCAL-RUN.md). That guide avoids conflicts with an existing PostgreSQL service on port 5432. For the existing Angular and main API creativity-sentiment integration, follow [docs/MULTIPURPOSE-INTEGRATION.md](docs/MULTIPURPOSE-INTEGRATION.md).
+
+When launched from Visual Studio, the Development root page links to health and OpenAPI. This project is an API, not a complete chat website; the React files are examples. Use `src\MultiPurposeEvent.Api\requests.http` or an API client to send requests. The health endpoint does not test the database or Azure OpenAI.
+
+The alternative Compose setup below uses host port 5432; use it only if that port is free. It also requires the `dotnet-ef` tool to be installed separately. Prerequisites: .NET 11 SDK, Docker Desktop, and an Azure OpenAI resource (one chat and one embedding deployment, 1536 dimensions).
 
 ```powershell
 docker compose up -d db
@@ -55,7 +75,7 @@ dotnet test
 $env:ConnectionStrings__Default = "Host=localhost;Port=5432;Database=mpe_ai;Username=mpe;Password=mpe_dev_password"
 dotnet ef database update --project src\MultiPurposeEvent.Infrastructure --startup-project src\MultiPurposeEvent.Infrastructure
 $env:ASPNETCORE_ENVIRONMENT = "Development"
-dotnet run --project $p --urls http://localhost:5000
+dotnet run --project $p --no-launch-profile --urls http://localhost:5000
 
 # second terminal: sample event
 Get-Content seed.sql | docker compose exec -T db psql -U mpe -d mpe_ai
@@ -104,6 +124,8 @@ dotnet user-secrets set "Auth:Mode" "Jwt" --project $ai
 
 `AppAPI` is the example development audience; do not override a deployed issuer's values without coordinating the change. The secret must be set separately on both projects.
 
+For deployments that need the main application's server-to-server sentiment, writing-review and public question clients alongside user-isolated JWT operations, `Auth:Mode` can instead be set to `Hybrid`. Configure the same JWT settings and at least one `Auth:ApiKeys` service key. In Hybrid mode a valid service key is accepted only for `POST /api/ml/sentiment`, `POST /api/writing/review` and `POST /api/questions/answer`; all other AI routes require a valid user JWT, and admin routes additionally require the admin claim. Writing review sends the submitted draft to the configured model provider; use appropriate consent and data-handling controls. The main application retrieves current public sources for questions; AI event recommendations and event-based agents remain separate features.
+
 Sign in through the main application's `POST /api/Token/generate-token`, then send its **access token** as `Authorization: Bearer <access-token>` to the AI API over HTTPS. JWT mode validates HS256, issuer, audience, signature and expiry, requires the issuer's positive integer `UserId`, and requires `IsAdmin=True` for admin endpoints. API-key mode remains the default and does not provide user isolation. In JWT mode, call `GET /api/me` to obtain the deterministic AI GUID corresponding to the integer user ID; use that GUID for interaction and recommendation requests. Feedback is attributed to the token user. GUIDs from the prototype are not automatically migrated or associated with issuer users.
 
 Conversation history is stored in PostgreSQL and scoped to the JWT user. Apply the `AddConversations` migration before using either agent. Each conversation retains the last 20 messages, with a maximum of 8,000 characters per message, and expires seven days after its last successful update. An hourly job deletes up to 5,000 expired conversations per instance; monitor cleanup and database capacity. Concurrent updates return HTTP 409 instead of silently overwriting one another; retrying the request reloads the latest history and invokes the model again. Missing, expired, or other users' conversation IDs return 404. Process-local history from earlier versions is not migrated. API-key mode has no per-user isolation: callers sharing a key share the anonymous conversation namespace. The browser examples and typed .NET client do not yet manage bearer tokens or refresh; integrate them through an authenticated backend or add a token-aware client.
@@ -124,4 +146,4 @@ Important work still required:
 8. The React files are examples without a bundled build or authenticated backend. Browsers must not be given service API keys.
 
 ## Status
-The solution builds and the full test suite passed locally with .NET 11 against a fresh, dedicated PostgreSQL 17 pgvector database, including the conversation-store migration and integration tests. Both container images previously built and their health endpoints responded, but those health checks do not verify external dependencies. Azure OpenAI, MCP protocol and end-to-end integrations still require verification. A local Git repository has been initialized, but no files have been committed; review files and secrets before committing or pushing.
+The solution builds and the full test suite passed locally with .NET 11 against a fresh, dedicated PostgreSQL 17 pgvector database, including the conversation-store migration and integration tests. A local API smoke test also verified migrations, the sample seed, an authenticated database-backed summary and a 401 without a key. It used placeholder Azure settings and did not verify real AI calls. Both container images previously built and their health endpoints responded, but those health checks do not verify external dependencies. Azure OpenAI, MCP protocol and end-to-end integrations still require verification. The configured Git remote is the project's GitHub repository; review changes and secrets before each commit or push.

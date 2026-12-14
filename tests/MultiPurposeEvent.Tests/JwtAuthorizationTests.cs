@@ -92,6 +92,30 @@ public sealed class JwtAuthorizationTests : IClassFixture<JwtAuthorizationTests.
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/me")).StatusCode);
     }
 
+    [Fact]
+    public async Task DevelopmentRoot_ShowsApiLandingPageAndOpenApi()
+    {
+        using var factory = _factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using var client = factory.CreateClient();
+        var response = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("backend API, not a chat website", html);
+        Assert.Contains("href=\"/health\"", html);
+        Assert.Contains("href=\"/openapi/v1.json\"", html);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/openapi/v1.json")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ProductionRoot_DoesNotExposeDevelopmentLandingPage()
+    {
+        using var client = Client();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/openapi/v1.json")).StatusCode);
+    }
+
     [Theory]
     [InlineData("issuer")]
     [InlineData("audience")]

@@ -12,11 +12,14 @@ public sealed record AskRequest(string Question, Guid? EventId);
 public sealed record AgentRequest(string Message, Guid? ConversationId);
 public sealed record InteractionRequest(Guid UserId, Guid EventId, float Score);
 public sealed record SentimentRequest(string Text);
+public sealed record WritingReviewRequest(string Text);
+public sealed record PublicQuestionRequest(string Question, List<QuestionSource> Sources);
 
 public static class AiEndpoints
 {
-    public static void MapAiEndpoints(this IEndpointRouteBuilder app, bool useJwt)
+    public static void MapAiEndpoints(this IEndpointRouteBuilder app, string authMode)
     {
+        var useJwt = authMode != "ApiKey";
         var api = app.MapGroup("/api");
 
         // Service-to-service authentication: callers send X-Api-Key. Fails closed outside Development.
@@ -25,7 +28,17 @@ public static class AiEndpoints
             var http = ctx.HttpContext;
             var config = http.RequestServices.GetRequiredService<IConfiguration>();
             if (useJwt)
-                return IssuerIdentity.TryGetUserId(http.User, out _) ? await next(ctx) : Results.Unauthorized();
+            {
+                if (IssuerIdentity.TryGetUserId(http.User, out _)) return await next(ctx);
+                var isServiceRequest = authMode == "Hybrid" && HttpMethods.IsPost(http.Request.Method)
+                    && (http.Request.Path.Equals(new PathString("/api/ml/sentiment"))
+                        || http.Request.Path.Equals(new PathString("/api/sentiment/chat"))
+                        || http.Request.Path.Equals(new PathString("/api/writing/review"))
+                        || http.Request.Path.Equals(new PathString("/api/questions/answer")));
+                var serviceKeys = config.GetSection("Auth:ApiKeys").Get<string[]>() ?? [];
+                return isServiceRequest && SecretCompare.Matches(http.Request.Headers["X-Api-Key"], serviceKeys)
+                    ? await next(ctx) : Results.Unauthorized();
+            }
 
             var keys = config.GetSection("Auth:ApiKeys").Get<string[]>() ?? [];
             if (keys.Length == 0)
@@ -81,6 +94,20 @@ public static class AiEndpoints
         // Free, offline sentiment from the local ML.NET model (no LLM call, no cost).
         ai.MapPost("/ml/sentiment", async (SentimentRequest r, ISender s, CancellationToken ct) =>
             Validate.Text(r.Text, 2000, "text") ?? Results.Ok(await s.Send(new AnalyseSentimentLocalQuery(r.Text), ct)));
+
+        ai.MapPost("/sentiment/chat", async (SentimentRequest r, ISender s, CancellationToken ct) =>
+            Validate.Text(r.Text, 2000, "text") ?? Results.Ok(await s.Send(new AnalyseChatSentimentQuery(r.Text), ct)));
+
+        ai.MapPost("/writing/review", async (WritingReviewRequest r, ISender s, CancellationToken ct) =>
+            Validate.Text(r.Text, 20000, "text") ?? Results.Ok(await s.Send(new ReviewWritingCommand(r.Text), ct)));
+
+        ai.MapPost("/questions/answer", async (PublicQuestionRequest r, ISender s, CancellationToken ct) =>
+        {
+            if (Validate.Text(r.Question, 1000, "question") is { } error) return error;
+            if (r.Sources is null || r.Sources.Count > 50 || r.Sources.Any(source => source is null || source.Id <= 0 || string.IsNullOrWhiteSpace(source.Title) || source.Title.Length > 200 || string.IsNullOrWhiteSpace(source.Text) || source.Text.Length > 3000) || r.Sources.Select(source => source.Id).Distinct().Count() != r.Sources.Count)
+                return Results.BadRequest("Invalid question sources.");
+            return Results.Ok(await s.Send(new PublicQuestionCommand(r.Question, r.Sources), ct));
+        });
 
         ai.MapGet("/users/{userId:guid}/recommendations", async (Guid userId, int? count, ClaimsPrincipal user, ISender s, CancellationToken ct) =>
         {

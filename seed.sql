@@ -1,4 +1,4 @@
--- Sample event so you can test the API. Run AFTER the API has started once (it creates the tables in Development).
+-- Sample event so you can test the API. Apply the database migrations before running this script.
 INSERT INTO "Events" ("Id","Title","Description","Venue","Category","StartsAt","Capacity")
 VALUES (
   '00000000-0000-0000-0000-000000000001',

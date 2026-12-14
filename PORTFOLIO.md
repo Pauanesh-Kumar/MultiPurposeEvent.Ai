@@ -15,10 +15,10 @@ and it can be reused by any other project as a REST (Representational State Tran
 
 | Requested skill | Status | Where |
 |---|---|---|
-| Chat bot | Done | `POST /api/ask`, `/api/agent/chat`, `client/FeedbackChat.tsx` |
-| Analysis app | Done | sentiment, `FeedbackAnalytics`, `/report`, `client/AnalysisPanel.tsx` |
-| RAG (Retrieval-Augmented Generation) | Done | `RagService`, pgvector store, ingestion |
-| AI agent with tools | Done | `AgentChatHandler`, `EventAgentTools` |
+| Chat API | Implemented; live provider verification needed | `POST /api/ask`, `/api/agent/chat`; `client/FeedbackChat.tsx` is an example |
+| Analysis | Implemented; integrated flow needs end-to-end verification | sentiment, `FeedbackAnalytics`, `/report`, Angular author summary; `client/AnalysisPanel.tsx` is an example |
+| RAG (Retrieval-Augmented Generation) | Implemented; live provider verification needed | `RagService`, pgvector store, ingestion |
+| AI agent with tools | Implemented; live provider verification needed | `AgentChatHandler`, `EventAgentTools` |
 | Agentic AI (multi-step, tool loop, memory) | Prototype | Microsoft.Extensions.AI tool loop capped at 6; PostgreSQL `IConversationStore` |
 | ML.NET | Done (2 models) | recommender (matrix factorization) and local sentiment classifier |
 | Semantic Kernel | Added | `SemanticKernelAssistant`, `SkEventPlugin`, `POST /api/agent/sk-chat` |
@@ -52,14 +52,20 @@ React (chat, analysis)   Other .NET apps (NuGet client)   Claude / VS Code (MCP 
    Infrastructure: Azure OpenAI | Semantic Kernel | PostgreSQL + pgvector | ML.NET models | MCP client (allowlist)
 ```
 
-## 6. Use case (demo script, 5 minutes)
-1. `docker compose up -d`, then ingest the sample event (admin endpoint).
-2. Submit three feedback messages; show sentiment, topics, summary.
-3. Open the analysis panel: statistics, then "Generate AI report".
-4. Ask "Where is parking?": show the cited RAG answer; ask something unknown: it says "I do not know".
+## 6. Use case (demo script)
+
+### Integrated author feedback demo
+
+The existing Angular creativity summary uses the main .NET API and SQL Server for author-owned comments and reactions, then calls this AI API's local ML.NET sentiment endpoint server-to-server. The Angular app does not directly call Azure or expose the AI service key. A trained model and consented representative feedback are required; Azure-backed feedback labelling, the SQL Server schema and the real multi-service workflow still need verification in the deployment. See `docs/MULTIPURPOSE-INTEGRATION.md` for the setup, limits and demo steps. Show the unavailable and untrained states honestly; do not imply that chat or RAG are integrated into the Angular screen.
+
+### Standalone AI API demo
+1. Follow `docs/LOCAL-RUN.md` to configure the API, migrate the database and seed the sample event. Configure valid Azure OpenAI deployments before making AI calls.
+2. Ingest the sample event through the admin endpoint, then submit feedback and show sentiment, topics and summary.
+3. Use the statistics and report endpoints; `client/AnalysisPanel.tsx` is an example, not a standalone application.
+4. Ask "Where is parking?" and inspect the cited RAG answer; verify how the service handles an unknown question.
 5. Ask the agent a two-step question; show `toolsUsed`; repeat on `/sk-chat` and compare.
-6. Train the local sentiment model; show accuracy against the baseline; call `/api/ml/sentiment` (free).
-7. In VS Code, add `.vscode/mcp.json` and ask Copilot or Claude to "search events" through MCP.
+6. Once at least 30 analysed feedback rows are available, train the local sentiment model, compare its accuracy against the baseline and call `/api/ml/sentiment`.
+7. With the MCP server separately configured, use an MCP client to search events; see `docs/MCP-GUIDE.md`.
 
 ## 7. Code example (a consuming project)
 
