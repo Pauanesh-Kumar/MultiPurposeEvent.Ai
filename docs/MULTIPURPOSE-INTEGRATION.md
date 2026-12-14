@@ -2,6 +2,8 @@
 
 This guide describes the integration currently present in the local checkouts. It is a prototype, not a production deployment or a claim that Azure OpenAI and SQL Server have been end-to-end verified. Never share credentials, user data or tokens in issues, screenshots or chat.
 
+For project responsibilities and code locations, read the [developer guide](DEVELOPER-GUIDE.md). For expected outputs, test commands and troubleshooting, read [testing and results](TESTING-AND-RESULTS.md). The example paths and ports below are local examples, not requirements; use your checkout paths and actual running addresses.
+
 ## What is actually connected
 
 ```text
@@ -42,7 +44,7 @@ dotnet user-secrets init --project $main
 
 Configure the main API's `ConnectionStrings:DatabaseConnection` and `Jwt:Secret`, issuer and audience as described in its README. Use a new strong signing secret, rotate the previously exposed one in every deployed environment and audit administrator assignments. User secrets are local development storage, not a production secret manager.
 
-For this server-to-server demonstration, generate a fresh random service key and a different admin key without printing them. Run these commands in the same PowerShell session; they configure only local user secrets:
+For a new local server-to-server demonstration, generate a fresh random service key and a different admin key without printing them. The commands below **replace existing local key settings**: if your integration already works, keep the existing matched values instead of running this block. Coordinate a deliberate rotation with all consumers if replacing them. Run these commands in the same PowerShell session; they configure only local user secrets:
 
 ```powershell
 $bytes = New-Object byte[] 32
@@ -61,7 +63,7 @@ dotnet user-secrets set "AiWriting:BaseUrl" "http://localhost:57227" --project $
 dotnet user-secrets set "AiWriting:ApiKey" $serviceKey --project $main
 ```
 
-Keep that terminal open for the test commands below. Key values are temporarily held in process memory and passed to the local `dotnet` process; never paste them into source files, requests.http, a browser or screenshots. If the AI service runs at a different address, set the main `AiSentiment:BaseUrl` to match. For anything beyond local development use HTTPS between services, restricted networks, a managed secret store and separate least-privilege credentials. AI `ApiKey` mode is shared service authentication, not per-user isolation.
+Keep that terminal open for the test commands below if you ran this block. If using existing configuration, supply the existing local service key in your test session without sharing it; do not generate a different value. Key values are temporarily held in process memory and passed to the local `dotnet` process; never paste them into source files, requests.http, a browser or screenshots. If the AI service runs at a different address, set both main API base URLs to match. For anything beyond local development use HTTPS between services, restricted networks, a managed secret store and separate least-privilege credentials. AI `ApiKey` mode is shared service authentication, not per-user isolation.
 
 Set AI `ConnectionStrings:Default` to the dedicated local database using [LOCAL-RUN.md](LOCAL-RUN.md). The default provider is Azure OpenAI; configure its endpoint, deployments and credential using that guide. Azure calls can incur charges. Local sentiment inference itself does not call Azure.
 
@@ -96,7 +98,7 @@ cd "E:\Visual Studio 2022 projects and Apps\Angular_CoreWebApp_Project\MultiPurp
 npm start
 ```
 
-Open `http://localhost:4200`. The Angular frontend is maintained in a separate repository; a backend-only clone does not include it. If dependencies are missing, install them using the frontend's lockfile and its README. If a port is busy, choose a free port and update the corresponding frontend API URL, CORS origin or AI base URL rather than stopping unrelated processes.
+Open `http://localhost:4200`. The Angular frontend is maintained in a separate repository; a backend-only clone does not include it. The reviewed `src\environments\environment.ts` points to `https://localhost:7074/api`; verify it against the main API's actual address and configure CORS for the Angular origin. Frontend configuration is public and must not contain secrets. If dependencies are missing, install them using the frontend's lockfile and its README. If a port is busy, choose a free port and update the corresponding frontend API URL, CORS origin or AI base URL rather than stopping unrelated processes.
 
 ## 4. Test the service contract
 
@@ -116,14 +118,14 @@ If the model has not been trained, the second request returns **409**, which is 
 From the AI repository root, run:
 
 ```powershell
-dotnet test tests\MultiPurposeEvent.Tests\MultiPurposeEvent.Tests.csproj -c Release --filter FullyQualifiedName~SentimentTrainingTests
+.\scripts\Test-Ai.ps1 --filter 'FullyQualifiedName~SentimentTrainingTests'
 ```
 
 This test sends the real admin training request to an in-process API, using a fake repository with 60 synthetic English examples. It verifies both keys, training metrics, predictions and model reload, plus insufficient-data failures. The model file is temporary and deleted afterward; neither the running AI API's model nor its database is changed. These repeated synthetic examples only verify the training pipeline, not accuracy on real-world or Hindi text.
 
 ## 5. Prepare a model with real, authorised data
 
-The API's local sentiment trainer requires at least **30 analysed feedback rows with at least two different sentiment labels in its own PostgreSQL database**. It uses those rows to evaluate against a baseline and train the model. Main SQL Server comments alone do not satisfy this requirement. With consent, use an existing AI event and actual representative feedback and submit it to `POST /api/feedback`; that operation uses Azure OpenAI and stores the analysed result. `seed.sql` creates a sample event after migrations, but the sample does not create 30 feedback rows. Avoid inventing labels or using confidential production comments for a public demonstration. Training data quality and language match matter, especially for Hindi; measure performance before making claims.
+The API's local sentiment trainer requires at least **30 analysed feedback rows with at least two different sentiment labels in its own PostgreSQL database**. It uses those rows to evaluate against a baseline and train the model. Main SQL Server comments alone do not satisfy this requirement. With consent, use an existing AI event and actual representative feedback and submit it to `POST /api/feedback`; that operation uses the configured chat provider and stores the analysed result. `seed.sql` creates a sample event after migrations, but the sample does not create 30 feedback rows. Avoid inventing labels or using confidential production comments for a public demonstration. Training data quality and language match matter, especially for Hindi; measure performance before making claims.
 
 Once sufficient valid rows exist, use the same local session:
 

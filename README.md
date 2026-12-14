@@ -4,7 +4,17 @@ One consolidated AI (Artificial Intelligence) solution for the MultiPurposeEvent
 Clean Architecture, the Mediator pattern, EF Core (Entity Framework Core), PostgreSQL + pgvector, ML.NET, Semantic Kernel and MCP (Model Context Protocol).
 It can run as a REST (Representational State Transfer) API, as an MCP server, or be used from any .NET project through a typed client.
 
-Start with `PORTFOLIO.md` (what each skill proves, demo script, interview answers) and `docs/MCP-GUIDE.md`.
+## Documentation map
+
+New to the system? Read these in order:
+
+1. [Architecture](docs/ARCHITECTURE.md): the three applications, databases, security boundaries and request flow.
+2. [Developer guide](docs/DEVELOPER-GUIDE.md): project structure, configuration map and where to find each feature in code.
+3. [Integration and local setup](docs/MULTIPURPOSE-INTEGRATION.md): configure and run Angular, the main API and the AI service together.
+4. [Testing and results](docs/TESTING-AND-RESULTS.md): automated tests, expected outputs, observed results and troubleshooting.
+5. [Portfolio demo](PORTFOLIO.md): a walkthrough and talking points. For the AI API alone use [local run](docs/LOCAL-RUN.md); for MCP use [MCP guide](docs/MCP-GUIDE.md).
+
+The main API and Angular UI are separate repositories; links and configuration roles are listed in the developer guide.
 
 ## Portfolio snapshot
 
@@ -19,7 +29,7 @@ Angular -> Main .NET API -> SQL Server (users and creativity)
                                -> PostgreSQL + pgvector (event data and conversations)
 ```
 
-[Architecture and evidence](docs/ARCHITECTURE.md) | [Local integration walkthrough](docs/MULTIPURPOSE-INTEGRATION.md) | [Demo and interview guide](PORTFOLIO.md) | [Main API](https://github.com/Pauanesh-Kumar/MultiPurposeEventSolution) | [Angular UI](https://github.com/Pauanesh-Kumar/Pauanesh-Kumar-MultiPurposeEvent-UI)
+[Architecture](docs/ARCHITECTURE.md) | [Developer guide](docs/DEVELOPER-GUIDE.md) | [Integration](docs/MULTIPURPOSE-INTEGRATION.md) | [Tests and outputs](docs/TESTING-AND-RESULTS.md) | [Portfolio demo](PORTFOLIO.md) | [Main API](https://github.com/Pauanesh-Kumar/MultiPurposeEventSolution) | [Angular UI](https://github.com/Pauanesh-Kumar/Pauanesh-Kumar-MultiPurposeEvent-UI)
 
 This is a portfolio prototype, not a production-readiness claim. Live provider and multi-service verification, security hardening, backup/recovery and load testing remain deployment responsibilities.
 

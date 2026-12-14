@@ -1,6 +1,6 @@
 # Architecture, development and verification
 
-This document describes the code in the three local repositories reviewed on 2026-12-14. It separates implemented flows from live results and production requirements. See the [integration walkthrough](MULTIPURPOSE-INTEGRATION.md) for Windows setup and the [portfolio guide](../PORTFOLIO.md) for a demonstration script.
+This document describes the code in the three local repositories reviewed on 2026-12-14. It separates implemented flows from live results and production requirements. See the [developer guide](DEVELOPER-GUIDE.md) for project structure, the [integration walkthrough](MULTIPURPOSE-INTEGRATION.md) for Windows setup, [testing and results](TESTING-AND-RESULTS.md) for outputs and troubleshooting, and the [portfolio guide](../PORTFOLIO.md) for a demonstration script.
 
 ## System context
 
