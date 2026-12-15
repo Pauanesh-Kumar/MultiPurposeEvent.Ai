@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -36,6 +37,21 @@ public sealed class ChatSentimentTests : IClassFixture<JwtAuthorizationTests.Api
     }
 
     [Fact]
+    public async Task Handler_PreservesHindiAndEscapesCommentInPrompt()
+    {
+        const string comment = "यह कविता सुंदर है। \"उत्तम\"\nनई पंक्ति";
+        using var chat = new CapturingChatClient();
+
+        await new AnalyseChatSentimentHandler(chat).Handle(new(comment), default);
+
+        var prompt = Assert.Single(chat.Messages, message => message.Role == ChatRole.User).Text;
+        Assert.NotNull(prompt);
+        Assert.Contains("यह कविता सुंदर है", prompt);
+        using var json = JsonDocument.Parse(prompt);
+        Assert.Equal(comment, json.RootElement.GetProperty("comment").GetString());
+    }
+
+    [Fact]
     public async Task Endpoint_RequiresServiceKeyAndReturnsOnlyLabel()
     {
         using var configured = factory.WithWebHostBuilder(builder =>
@@ -57,5 +73,22 @@ public sealed class ChatSentimentTests : IClassFixture<JwtAuthorizationTests.Api
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("Positive", (await response.Content.ReadFromJsonAsync<ChatSentimentResult>())?.Label);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sentiment/chat", new { text = "" })).StatusCode);
+    }
+
+    private sealed class CapturingChatClient : IChatClient
+    {
+        public IReadOnlyList<ChatMessage> Messages { get; private set; } = [];
+
+        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            Messages = messages.ToArray();
+            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "Positive")));
+        }
+
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+        public void Dispose() { }
     }
 }

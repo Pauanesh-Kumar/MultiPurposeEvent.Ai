@@ -56,6 +56,8 @@ React (chat, analysis)   Other .NET apps (NuGet client)   Claude / VS Code (MCP 
 
 ### Integrated creativity demo
 
+Chat sentiment preserves readable Unicode in JSON-framed model prompts. Local checks covered one positive, one negative and one neutral Hindi example; these examples do not establish overall accuracy.
+
 1. Open Angular `/questions`; ask a non-sensitive question and inspect the answer and linked public sources. The main API supplies recent public works; the AI API uses embeddings, temporary pgvector retrieval and a chat model. Answers and references still require human review.
 2. Sign in as an author and request writing review from the create or edit screen. Suggestions are not applied automatically; private draft text is sent to the configured provider.
 3. Open an owned creativity summary and inspect reactions and sentiment. ML.NET mode requires a trained model; chat mode sends comments to the provider. Show unavailable and untrained states honestly.

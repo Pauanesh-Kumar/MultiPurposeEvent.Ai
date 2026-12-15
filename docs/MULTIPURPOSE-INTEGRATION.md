@@ -69,6 +69,10 @@ Set AI `ConnectionStrings:Default` to the dedicated local database using [LOCAL-
 
 ### Local Ollama provider
 
+Chat sentiment passes comments as readable Unicode inside a JSON-framed prompt. Local smoke checks of one positive, one negative and one neutral Hindi comment returned the expected labels; they do not establish general model accuracy. The handler test also checks that Hindi remains readable and JSON framing preserves quotes and newlines.
+
+If the AI API returns an unavailable status, check `http://127.0.0.1:45678/health` (or its configured port) and run `ollama list`. A healthy API alone does not verify the model. If the expected models are missing, ensure the Ollama server was started with `OLLAMA_MODELS` pointing to the directory containing them, then restart that server; setting the variable in another terminal does not change an already-running process. For example, after stopping the existing Ollama server through its normal controls, run `$env:OLLAMA_MODELS = '<model-directory>'; ollama serve` in a terminal and keep it open. Do not start a second server on an occupied port. Check available RAM, virtual memory and GPU memory if model loading fails. After recovery, restart the main API to clear its process-local 24-hour sentiment cache and refresh the summary.
+
 For local inference instead, install Ollama and pull `qwen2.5:3b` and `qwen3-embedding:4b` using `ollama pull`. Set the following local user secrets and restart the AI API:
 
 ```powershell
