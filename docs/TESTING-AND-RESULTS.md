@@ -53,7 +53,7 @@ These tests cover repository, controller and other behaviors using the test proj
 
 ```powershell
 # Angular repository root; requires installed dependencies and Chrome
-npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/Public/Questions/questions.component.spec.ts' --include='src/app/Public/Home/poetry-recommendations.component.spec.ts' --include='src/app/User/Creativity/summary/creativity-summary.component.spec.ts' --include='src/app/User/Creativity/writing-review/writing-review.component.spec.ts'
+npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/Public/Questions/questions.component.spec.ts' --include='src/app/Public/Home/creativity-recommendations.component.spec.ts' --include='src/app/User/Creativity/summary/creativity-summary.component.spec.ts' --include='src/app/User/Creativity/writing-review/writing-review.component.spec.ts'
 npm run build
 ```
 

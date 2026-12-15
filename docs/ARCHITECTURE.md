@@ -6,14 +6,21 @@ This document describes the code in the three local repositories reviewed on 202
 
 ```mermaid
 flowchart LR
-	Browser[Angular browser app] -->|user JWT / public requests| Main[Main ASP.NET API]
-	Main --> SQL[(SQL Server: users, creativity, reactions)]
-	Main --> Poetry[Local ML.NET poetry model]
-	Main -->|server-side service key| AI[MultiPurposeEvent.Ai API]
-	AI --> PG[(PostgreSQL + pgvector)]
-	AI --> Local[ML.NET sentiment and event recommender]
-	AI --> Provider[Azure OpenAI or local Ollama]
-	MCP[MCP client] --> Server[MCP server]
+	Browser["Angular browser app"] -->|"public requests / user JWT"| API
+	subgraph Main["Main API - .NET 10"]
+		API["Controllers and composition"] --> App["Application orchestration"]
+		App --> Domain["Domain use cases and ports"]
+		API --> Infra["Infrastructure adapters"]
+		Infra -. "implements" .-> Domain
+		Infra --> Poetry["ML.NET public-poetry model and trainer"]
+	end
+	Infra --> SQL[("SQL Server: creativity, media, messages")]
+	Poetry -->|"public corpus and reactions"| SQL
+	Infra -->|"server-side service key"| AI["MultiPurposeEvent.Ai API - .NET 11"]
+	AI --> PG[("PostgreSQL / pgvector")]
+	AI --> Local["AI ML.NET sentiment and event recommender"]
+	AI --> Provider["Local Ollama or configured provider"]
+	MCP["MCP client"] --> Server["Independent MCP server"]
 	Server --> PG
 	Server --> Provider
 ```
@@ -25,7 +32,7 @@ The frontend and main API are separate repositories: [Angular](https://github.co
 | Public questions | `/questions` -> `POST /api/public-questions` | `POST /api/questions/answer`, embeddings, temporary pgvector search and chat | Up to 50 recent public works, up to 5 returned sources; not a persistent index of all creativity |
 | Writing review | Create/edit screen -> authenticated `POST /api/writing-assistant/review` | `POST /api/writing/review`, chat provider | Explicit user request; suggestions are not applied automatically; draft goes to the provider |
 | Author feedback | Author-only creativity summary | `POST /api/ml/sentiment` or `POST /api/sentiment/chat` | Main API checks ownership; reactions remain available when AI is unavailable |
-| Poetry discovery | Public feed -> `GET /api/poetry-recommendations` | Main API local ML.NET word vectors and cosine similarity | Separate from AI event recommendations; positive reactions seed results, otherwise recent items |
+| Poetry discovery | Public feed -> `GET /api/creativity-recommendations` (`/api/poetry-recommendations` is an alias) | Main API local ML.NET word vectors and cosine similarity | Separate from AI event recommendations; positive reactions seed results, otherwise recent items |
 | Event features | Direct AI API / client, not claimed as Angular features | Event RAG, feedback, two agent implementations, event recommendations and MCP | Require their own data, configuration and authorization |
 | Messages | Angular `/messages`, main API and SQL Server | No AI | User-to-user messaging, not an AI chatbot |
 
@@ -46,7 +53,7 @@ sequenceDiagram
 	D-->>A: Up to five IDs passing similarity threshold
 	A->>P: Generate answer with selected sources
 	A-->>M: Answer and selected IDs
-	M->>M: Validate IDs and citations; reread all sent works
+	M->>M: Validate IDs and citations, then reread all sent works
 	M-->>U: Answer and source metadata, or 409 if a source changed
 ```
 
@@ -93,7 +100,7 @@ Remove-Item Env:MPE_TEST_POSTGRES
 dotnet test App.Infrastructure.Tests\App.Infrastructure.Tests.csproj -c Release
 
 # Angular repository
-npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/Public/Questions/questions.component.spec.ts' --include='src/app/Public/Home/poetry-recommendations.component.spec.ts' --include='src/app/User/Creativity/summary/creativity-summary.component.spec.ts' --include='src/app/User/Creativity/writing-review/writing-review.component.spec.ts'
+npm test -- --watch=false --browsers=ChromeHeadless --include='src/app/Public/Questions/questions.component.spec.ts' --include='src/app/Public/Home/creativity-recommendations.component.spec.ts' --include='src/app/User/Creativity/summary/creativity-summary.component.spec.ts' --include='src/app/User/Creativity/writing-review/writing-review.component.spec.ts'
 npm run build
 ```
 

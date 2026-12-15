@@ -6,12 +6,14 @@ For project responsibilities and code locations, read the [developer guide](DEVE
 
 ## What is actually connected
 
-```text
-Angular (author's creativity summary)
-  -> main ASP.NET API: GET /api/Creativity/{id}/feedback-summary, with user's JWT
-	 -> SQL Server: author-owned creativity, reactions and comments
-	 -> AI API: POST /api/ml/sentiment, server-to-server X-Api-Key
-		-> local ML.NET sentiment model
+```mermaid
+flowchart LR
+	UI["Angular author summary"] -->|"JWT: GET feedback-summary"| Main["Main API: author ownership check"]
+	Main --> SQL[("SQL Server: reactions and comments")]
+	Main -->|"service key: sentiment POST"| AI["Separate AI API"]
+	AI -->|"MlNet mode"| Model["Trained AI ML.NET sentiment model"]
+	AI -->|"Chat mode"| Provider["Local Ollama or configured chat provider"]
+	Main --> Cache["Process-local label cache"]
 ```
 
 The main API checks authorship before sending comments to AI. The API returns reaction counts even when AI is unavailable. At most 200 recent comments are loaded; by default each summary request classifies up to 15 uncached texts in ML.NET mode or five in chat mode. `AiSentiment:MaxNewTextsPerRequest` can override the default, clamped to 1–50; results are cached in memory for 24 hours. Refreshing can classify more; the cache is per process and is lost on restart. The default ML.NET mode requires a trained model. Alternatively set main API `AiSentiment:Mode` to `Chat` to call `/api/sentiment/chat` using the configured chat provider, and set `AiSentiment:TimeoutSeconds` to allow for inference. Chat mode provides an estimated label without a confidence score; results may be inaccurate and need human review. Calls send comments to the configured provider, which may be remote; obtain consent and avoid sensitive content. The timeout defaults to five seconds and processing stops on a failure or rate limit. Reaction-based sentiment is separate from comment sentiment.
@@ -22,7 +24,7 @@ Angular `/questions` sends questions to the main API, which forwards excerpts fr
 
 The Angular create and edit screens also have an optional writing-review button. It sends the current text through authenticated main API `POST /api/writing-assistant/review` to AI `POST /api/writing/review`, which requires a configured chat model. The user must explicitly request a review, and suggestions are never applied automatically. The text may be a private draft and is transmitted to the configured model provider; follow the deployment's data-handling and retention policy and do not submit sensitive material without permission. The chat-client logging middleware has been removed to avoid logging prompts. This flow has mocked tests but has not been verified against a live provider in this documentation run.
 
-The public feed also calls main API `GET /api/poetry-recommendations`. A background trainer refreshes a local ML.NET word-feature snapshot of up to 1,000 public poems every minute; positive visitor reactions seed cosine similarity, with recent items as fallback. The visitor ID is not a trusted user identity. This is distinct from the AI API's event matrix-factorization recommender.
+The public feed also calls main API `GET /api/creativity-recommendations` (`/api/poetry-recommendations` remains an alias). A background trainer refreshes a local ML.NET word-feature snapshot of up to 1,000 public poems every minute; positive visitor reactions seed cosine similarity, with recent items as fallback. The visitor ID is not a trusted user identity. This is distinct from the AI API's event matrix-factorization recommender.
 
 ## 1. Prerequisites and databases
 

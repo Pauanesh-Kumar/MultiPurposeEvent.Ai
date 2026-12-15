@@ -22,12 +22,19 @@ The main API and Angular UI are separate repositories; links and configuration r
 
 **Approach:** the Angular application calls the main .NET API, which owns users and SQL Server data. It calls this separate AI API server-to-server for author sentiment, writing review and public question answering. The AI API also provides independent event RAG, agents and recommendations. The main API has a separate local poetry recommendation model.
 
-```text
-Angular -> Main .NET API -> SQL Server (users and creativity)
-                  |        -> local ML.NET poetry recommendations
-                  +-> AI API -> ML.NET sentiment / chat and embeddings provider
-                               -> PostgreSQL + pgvector (event data and conversations)
+```mermaid
+flowchart LR
+    UI["Angular UI"] -->|"HTTP / JWT"| Main["Main API - .NET 10<br/>controllers, Application, Domain, Infrastructure"]
+    Main --> SQL[("SQL Server: creativity, media, messages")]
+    Main --> Rec["Main API ML.NET<br/>public-poetry recommendations"]
+    Rec -->|"public corpus and reactions"| SQL
+    Main -->|"service key: Q&A, writing, sentiment"| AI["AI API - .NET 11"]
+    AI --> PG[("PostgreSQL / pgvector<br/>AI data and temporary search")]
+    AI --> Provider["Local Ollama or configured chat and embedding provider"]
+    AI --> Models["AI ML.NET sentiment and event recommender"]
 ```
+
+The main API recommendation model is separate from the AI service's models; the browser never receives the AI service key.
 
 [Architecture](docs/ARCHITECTURE.md) | [Developer guide](docs/DEVELOPER-GUIDE.md) | [Integration](docs/MULTIPURPOSE-INTEGRATION.md) | [Tests and outputs](docs/TESTING-AND-RESULTS.md) | [Portfolio demo](PORTFOLIO.md) | [Main API](https://github.com/Pauanesh-Kumar/MultiPurposeEventSolution) | [Angular UI](https://github.com/Pauanesh-Kumar/Pauanesh-Kumar-MultiPurposeEvent-UI)
 

@@ -35,7 +35,7 @@ Angular `src\app\User\Creativity\summary\creativity-summary.component.ts` loads 
 
 ### Poetry and event recommendations
 
-The Angular public feed uses `src\app\Public\Home\poetry-recommendations.component.ts`. Main `App.API\Controllers\PoetryRecommendationsController.cs` and `App.Infrastructure\Recommendations\PoetryRecommendationModel.cs` use a local ML.NET word-feature snapshot and browser reactions. `App.API\PoetryRecommendationTrainer.cs` refreshes the snapshot periodically. This is different from the AI API's event recommendation handler and matrix-factorization model. The browser visitor ID is not a trusted account identity.
+The Angular public feed uses `src\app\Public\Home\creativity-recommendations.component.ts`. Main `App.API\Controllers\CreativityRecommendationsController.cs` uses the Domain recommendation port, implemented by `App.Infrastructure\Recommendations\CreativityRecommendations.cs` and `CreativityRecommendationModel.cs`. `App.Infrastructure\Recommendations\CreativityRecommendationTrainer.cs` refreshes the local ML.NET word-feature snapshot periodically. This is different from the AI API's event recommendation handler and matrix-factorization model. The browser visitor ID is not a trusted account identity.
 
 ### Event agents and MCP
 

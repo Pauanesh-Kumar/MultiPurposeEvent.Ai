@@ -42,15 +42,24 @@ and it can be reused by any other project as a REST (Representational State Tran
 
 ## 5. Solution (consolidated architecture)
 
+```mermaid
+flowchart LR
+    Angular["Angular UI"] --> Main["Main API: Application, Domain, Infrastructure"]
+    Main --> SQL[("SQL Server")]
+    Main --> Rec["Main API ML.NET poetry recommendations"]
+    Rec --> SQL
+    Main -->|"service key"| API["AI REST API"]
+    Client["Other .NET apps / typed client"] --> API
+    API --> Handlers["Application: MediatR handlers and ports"]
+    MCPClient["MCP client"] --> MCP["Independent MCP server"]
+    MCP --> Handlers
+    Handlers --> Infra["AI Infrastructure adapters"]
+    Infra --> PG[("PostgreSQL / pgvector")]
+    Infra --> Provider["Local Ollama or configured provider"]
+    Infra --> ML["AI ML.NET models"]
 ```
-React (chat, analysis)   Other .NET apps (NuGet client)   Claude / VS Code (MCP client)
-        |                          |                               |
-        +----------- REST API (X-Api-Key) ----------+      MCP server (/mcp or stdio)
-                              |                                    |
-                       Application layer (Mediator handlers, ports, prompts) <----+
-                              |
-   Infrastructure: Azure OpenAI | Semantic Kernel | PostgreSQL + pgvector | ML.NET models | MCP client (allowlist)
-```
+
+The main API recommendation model is separate from the AI service's event and sentiment models. React components are examples, not the Angular application.
 
 ## 6. Use case (demo script)
 
