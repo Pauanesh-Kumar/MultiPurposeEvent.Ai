@@ -12,7 +12,8 @@ New to the system? Read these in order:
 2. [Developer guide](docs/DEVELOPER-GUIDE.md): project structure, configuration map and where to find each feature in code.
 3. [Integration and local setup](docs/MULTIPURPOSE-INTEGRATION.md): configure and run Angular, the main API and the AI service together.
 4. [Testing and results](docs/TESTING-AND-RESULTS.md): automated tests, expected outputs, observed results and troubleshooting.
-5. [Portfolio demo](PORTFOLIO.md): a walkthrough and talking points. For the AI API alone use [local run](docs/LOCAL-RUN.md); for MCP use [MCP guide](docs/MCP-GUIDE.md).
+5. [AI engineering and interview guide](docs/AI-ENGINEERING-INTERVIEW-GUIDE.md): application-specific AI concepts, architecture, examples, operations and interview preparation. Also available as a [Google Docs-compatible DOCX](docs/AI-ENGINEERING-INTERVIEW-GUIDE.docx).
+6. [Portfolio demo](PORTFOLIO.md): a walkthrough and talking points. For the AI API alone use [local run](docs/LOCAL-RUN.md); for MCP use [MCP guide](docs/MCP-GUIDE.md).
 
 The main API and Angular UI are separate repositories; links and configuration roles are listed in the developer guide.
 
